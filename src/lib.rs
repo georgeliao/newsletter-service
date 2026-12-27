@@ -1,6 +1,10 @@
+pub mod configuration;
+// pub mod routes;
+// pub mod startup;
+
 use actix_web::{App, HttpResponse, HttpServer, dev::Server, web};
-use std::net::TcpListener;
 use sqlx as _;
+use std::net::TcpListener;
 
 async fn health_check() -> HttpResponse {
     HttpResponse::Ok().finish()
@@ -11,6 +15,7 @@ struct FormData {
     email: String,
     name: String,
 }
+
 async fn subscribe(form: web::Form<FormData>) -> HttpResponse {
     println!("Name: {}", form.name);
     println!("Email: {}", form.email);

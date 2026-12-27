@@ -15,6 +15,7 @@ name = "newsletter-service"
 actix-web = "4.25.0"
 tokio = { version = "1.55.0", features = ["macros", "rt"] }
 serde = { version = "1", features = ["derive"] }
+config = "0.15.27"
 
 [dependencies.sqlx]
 version = "0.9.1"
