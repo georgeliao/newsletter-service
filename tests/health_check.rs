@@ -4,6 +4,7 @@ use std::net::TcpListener;
 
 struct TestApp {
     address: String,
+    #[allow(dead_code)]
     db_pool: PgPool,
 }
 
