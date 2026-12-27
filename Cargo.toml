@@ -16,6 +16,8 @@ actix-web = "4.25.0"
 tokio = { version = "1.55.0", features = ["macros", "rt"] }
 serde = { version = "1", features = ["derive"] }
 config = "0.15.27"
+uuid = { version = "1.30.0", features = ["v4"] }
+chrono = "0.4.46"
 
 [dependencies.sqlx]
 version = "0.9.1"
