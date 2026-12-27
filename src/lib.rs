@@ -1,5 +1,6 @@
 use actix_web::{App, HttpResponse, HttpServer, dev::Server, web};
 use std::net::TcpListener;
+use sqlx as _;
 
 async fn health_check() -> HttpResponse {
     HttpResponse::Ok().finish()
