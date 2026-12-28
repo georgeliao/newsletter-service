@@ -10,7 +10,7 @@ pub struct FormData {
 }
 
 pub async fn subscribe(form: web::Form<FormData>, db_pool: web::Data<PgPool>) -> HttpResponse {
-    let _result = sqlx::query!(
+    let result = sqlx::query!(
         r#"
     INSERT INTO subscriptions (id, email, name, subscribed_at)
     VALUES ($1, $2, $3, $4)
@@ -20,21 +20,14 @@ pub async fn subscribe(form: web::Form<FormData>, db_pool: web::Data<PgPool>) ->
         form.name,
         Utc::now()
     )
-    // We use `get_ref` to get an immutable reference to the `PgConnection`
-    // wrapped by `web::Data`.
     .execute(db_pool.get_ref())
     .await;
 
-    //     match result {
-    //         Ok(_) => HttpResponse::Ok().finish(),
-    //         Err(e) => {
-    //             eprintln!("Failed to execute query: {e}");
-    //             HttpResponse::InternalServerError().finish()
-    //         }
-    //     }
-
-    println!("form email is {}", form.email);
-    println!("form name is {}", form.name);
-
-    HttpResponse::Ok().finish()
+    match result {
+        Ok(_) => HttpResponse::Ok().finish(),
+        Err(e) => {
+            eprintln!("Failed to execute query: {e}");
+            HttpResponse::InternalServerError().finish()
+        }
+    }
 }

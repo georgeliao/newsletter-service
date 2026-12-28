@@ -1,6 +1,7 @@
-use newsletter_service::configuration::get_configuration;
-use sqlx::PgPool;
+use newsletter_service::configuration::{DatabaseSettings, get_configuration};
+use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 use std::net::TcpListener;
+use uuid::Uuid;
 
 struct TestApp {
     address: String,
@@ -8,13 +9,44 @@ struct TestApp {
     db_pool: PgPool,
 }
 
+async fn configure_database(config: &DatabaseSettings) -> PgPool {
+    // Connect to the maintenance database.
+    let mut connection = PgConnection::connect(&config.connection_string_without_db())
+        .await
+        .expect("Failed to connect to PostgreSQL.");
+
+    let statement = format!(r#"CREATE DATABASE "{}";"#, config.database_name);
+
+    sqlx::query(AssertSqlSafe(statement))
+        .execute(&mut connection)
+        .await
+        .expect("Failed to create database.");
+
+    // Connect to the new test database.
+    let db_pool = PgPool::connect(&config.connection_string())
+        .await
+        .expect("Failed to connect to the new database.");
+
+    // Apply all migrations.
+    sqlx::migrate!("./migrations")
+        .run(&db_pool)
+        .await
+        .expect("Failed to migrate the database.");
+
+    db_pool
+}
+
 async fn spawn_app() -> TestApp {
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     let port = listener.local_addr().unwrap().port();
-    let configuration = get_configuration().expect("Failed to read configuration.");
-    let db_pool = PgPool::connect(&configuration.database.connection_string())
-        .await
-        .expect("Failed to connect to PostgreSQL.");
+    let mut configuration = get_configuration().expect("Failed to read configuration.");
+
+    configuration.database.database_name = format!("test_{}", Uuid::new_v4().simple());
+    let db_pool = configure_database(&configuration.database).await;
+
+    // let db_pool = PgPool::connect(&configuration.database.connection_string())
+    //     .await
+    //     .expect("Failed to connect to PostgreSQL.");
 
     let server = newsletter_service::startup::run(listener, db_pool.clone())
         .expect("Failed to spawn our app.");
@@ -48,7 +80,7 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
     let client = reqwest::Client::new();
     let body = "name=Xenia%20otmakhova&email=xeniaotmakhova%40gmail.com";
     let response = client
-        .post(&format!("{}/subscriptions", app.address))
+        .post(format!("{}/subscriptions", app.address))
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -56,12 +88,12 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
         .expect("Failed to execute request.");
     assert_eq!(200, response.status().as_u16());
 
-    // let saved = sqlx::query!("SELECT email, name FROM subscriptions",)
-    //     .fetch_one(&app.db_pool)
-    //     .await
-    //     .expect("Failed to fetch saved subscription.");
-    // assert_eq!(saved.email, "xeniaotmakhova@gmail.com");
-    // assert_eq!(saved.name, "Xenia otmakhova");
+    let saved = sqlx::query!("SELECT email, name FROM subscriptions",)
+        .fetch_one(&app.db_pool)
+        .await
+        .expect("Failed to fetch saved subscription.");
+    assert_eq!(saved.email, "xeniaotmakhova@gmail.com");
+    assert_eq!(saved.name, "Xenia otmakhova");
 }
 
 #[tokio::test]
