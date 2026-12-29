@@ -77,22 +77,21 @@ async fn configure_database(config: &DatabaseSettings) -> PgPool {
 async fn spawn_app() -> TestApp {
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     let port = listener.local_addr().unwrap().port();
+    let address = format!("http://127.0.0.1:{port}");
+
     let mut configuration = get_configuration().expect("Failed to read configuration.");
 
     configuration.database.database_name = format!("test_{}", Uuid::new_v4().simple());
+
     let db_pool = configure_database(&configuration.database).await;
-
-    // let db_pool = PgPool::connect(&configuration.database.connection_string())
-    //     .await
-    //     .expect("Failed to connect to PostgreSQL.");
-
     let server = newsletter_service::startup::run(listener, db_pool.clone())
         .expect("Failed to spawn our app.");
     let server_handle = server.handle();
+
     tokio::spawn(server);
 
     TestApp {
-        address: format!("http://127.0.0.1:{port}"),
+        address,
         db_pool,
         database_config: configuration.database,
         server_handle,
