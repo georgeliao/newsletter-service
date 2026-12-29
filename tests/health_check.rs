@@ -1,3 +1,4 @@
+use actix_web::dev::ServerHandle;
 use newsletter_service::configuration::{DatabaseSettings, get_configuration};
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 use std::net::TcpListener;
@@ -5,8 +6,45 @@ use uuid::Uuid;
 
 struct TestApp {
     address: String,
-    #[allow(dead_code)]
     db_pool: PgPool,
+    #[allow(dead_code)]
+    database_config: DatabaseSettings,
+    #[allow(dead_code)]
+    server_handle: ServerHandle,
+}
+
+async fn drop_database(config: &DatabaseSettings) {
+    assert!(
+        config.database_name.starts_with("test_")
+            && config
+                .database_name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    );
+
+    let mut connection = PgConnection::connect(&config.connection_string_without_db())
+        .await
+        .expect("Failed to connect to PostgreSQL.");
+
+    let statement = format!(
+        r#"DROP DATABASE IF EXISTS "{}" WITH (FORCE);"#,
+        config.database_name
+    );
+
+    sqlx::query(AssertSqlSafe(statement))
+        .execute(&mut connection)
+        .await
+        .expect("Failed to drop database.");
+}
+
+impl TestApp {
+    #[allow(dead_code)]
+    async fn cleanup(self) {
+        self.server_handle.stop(true).await;
+        self.db_pool.close().await;
+
+        drop_database(&self.database_config).await;
+    }
 }
 
 async fn configure_database(config: &DatabaseSettings) -> PgPool {
@@ -50,11 +88,14 @@ async fn spawn_app() -> TestApp {
 
     let server = newsletter_service::startup::run(listener, db_pool.clone())
         .expect("Failed to spawn our app.");
+    let server_handle = server.handle();
     tokio::spawn(server);
 
     TestApp {
         address: format!("http://127.0.0.1:{port}"),
         db_pool,
+        database_config: configuration.database,
+        server_handle,
     }
 }
 
