@@ -7,9 +7,7 @@ use uuid::Uuid;
 struct TestApp {
     address: String,
     db_pool: PgPool,
-    #[allow(dead_code)]
     database_config: DatabaseSettings,
-    #[allow(dead_code)]
     server_handle: ServerHandle,
 }
 
@@ -38,7 +36,6 @@ async fn drop_database(config: &DatabaseSettings) {
 }
 
 impl TestApp {
-    #[allow(dead_code)]
     async fn cleanup(self) {
         self.server_handle.stop(true).await;
         self.db_pool.close().await;
@@ -111,6 +108,7 @@ async fn health_check_works() {
     // Assert
     assert!(response.status().is_success());
     assert_eq!(Some(0), response.content_length());
+    app.cleanup().await;
 }
 
 #[tokio::test]
@@ -134,6 +132,7 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
         .expect("Failed to fetch saved subscription.");
     assert_eq!(saved.email, "xeniaotmakhova@gmail.com");
     assert_eq!(saved.name, "Xenia otmakhova");
+    app.cleanup().await;
 }
 
 #[tokio::test]
@@ -162,4 +161,5 @@ async fn subscribe_returns_a_400_when_data_is_missing() {
             "Expected HTTP 400 Bad Request for a payload {description}."
         );
     }
+    app.cleanup().await;
 }
