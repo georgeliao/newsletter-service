@@ -32,4 +32,4 @@ features = [
     "migrate"
 ]
 [dev-dependencies]
-reqwest = "0.13.5"
+reqwest = "0.13.6"

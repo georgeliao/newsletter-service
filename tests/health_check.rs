@@ -1,120 +1,57 @@
 use actix_web::dev::ServerHandle;
-use newsletter_service::configuration::{DatabaseSettings, get_configuration};
-use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
+use sqlx::PgPool;
 use std::net::TcpListener;
-use uuid::Uuid;
 
 struct TestApp {
     address: String,
     db_pool: PgPool,
-    database_config: DatabaseSettings,
     server_handle: ServerHandle,
-}
-
-async fn drop_database(config: &DatabaseSettings) {
-    assert!(
-        config.database_name.starts_with("test_")
-            && config
-                .database_name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    );
-
-    let mut connection = PgConnection::connect(&config.connection_string_without_db())
-        .await
-        .expect("Failed to connect to PostgreSQL.");
-
-    let statement = format!(
-        r#"DROP DATABASE IF EXISTS "{}" WITH (FORCE);"#,
-        config.database_name
-    );
-
-    sqlx::query(AssertSqlSafe(statement))
-        .execute(&mut connection)
-        .await
-        .expect("Failed to drop database.");
 }
 
 impl TestApp {
     async fn cleanup(self) {
         self.server_handle.stop(true).await;
-        self.db_pool.close().await;
-
-        drop_database(&self.database_config).await;
     }
 }
 
-async fn configure_database(config: &DatabaseSettings) -> PgPool {
-    // Connect to the maintenance database.
-    let mut connection = PgConnection::connect(&config.connection_string_without_db())
-        .await
-        .expect("Failed to connect to PostgreSQL.");
-
-    let statement = format!(r#"CREATE DATABASE "{}";"#, config.database_name);
-
-    sqlx::query(AssertSqlSafe(statement))
-        .execute(&mut connection)
-        .await
-        .expect("Failed to create database.");
-
-    // Connect to the new test database.
-    let db_pool = PgPool::connect(&config.connection_string())
-        .await
-        .expect("Failed to connect to the new database.");
-
-    // Apply all migrations.
-    sqlx::migrate!("./migrations")
-        .run(&db_pool)
-        .await
-        .expect("Failed to migrate the database.");
-
-    db_pool
-}
-
-async fn spawn_app() -> TestApp {
+async fn spawn_app(db_pool: PgPool) -> TestApp {
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     let port = listener.local_addr().unwrap().port();
-    let address = format!("http://127.0.0.1:{port}");
-
-    let mut configuration = get_configuration().expect("Failed to read configuration.");
-
-    configuration.database.database_name = format!("test_{}", Uuid::new_v4().simple());
-
-    let db_pool = configure_database(&configuration.database).await;
     let server = newsletter_service::startup::run(listener, db_pool.clone())
         .expect("Failed to spawn our app.");
-    let server_handle = server.handle();
 
+    let server_handle = server.handle();
     tokio::spawn(server);
 
     TestApp {
-        address,
+        address: format!("http://127.0.0.1:{port}"),
         db_pool,
-        database_config: configuration.database,
         server_handle,
     }
 }
 
-#[tokio::test]
-async fn health_check_works() {
+#[sqlx::test]
+async fn health_check_works(db_pool: PgPool) {
+    let app = spawn_app(db_pool).await;
+
     let client = reqwest::Client::new();
-    let app = spawn_app().await;
+
     let response = client
         .get(format!("{}/health_check", app.address))
         .send()
         .await
         .expect("Failed to execute request.");
 
-    // Assert
     assert!(response.status().is_success());
     assert_eq!(Some(0), response.content_length());
+
     app.cleanup().await;
 }
 
-#[tokio::test]
-async fn subscribe_returns_a_200_for_valid_form_data() {
+#[sqlx::test]
+async fn subscribe_returns_a_200_for_valid_form_data(db_pool: PgPool) {
     // Arrange
-    let app = spawn_app().await;
+    let app = spawn_app(db_pool).await;
     let client = reqwest::Client::new();
     let body = "name=Xenia%20otmakhova&email=xeniaotmakhova%40gmail.com";
     let response = client
@@ -135,10 +72,10 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
     app.cleanup().await;
 }
 
-#[tokio::test]
-async fn subscribe_returns_a_400_when_data_is_missing() {
+#[sqlx::test]
+async fn subscribe_returns_a_400_when_data_is_missing(db_pool: PgPool) {
     // Arrange
-    let app = spawn_app().await;
+    let app = spawn_app(db_pool).await;
     let client = reqwest::Client::new();
     let test_cases = vec![
         ("name=le%20guin", "missing the email"),
