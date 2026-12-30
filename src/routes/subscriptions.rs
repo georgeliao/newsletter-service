@@ -11,12 +11,8 @@ pub struct FormData {
 
 #[tracing::instrument(
     name = "Adding a new subscriber",
-    skip(form, db_pool),
-    fields(
-        request_id = %Uuid::new_v4(),
-        subscriber_email = %form.email,
-        subscriber_name = %form.name
-    )
+    skip_all,
+    fields(request_id = %Uuid::new_v4())
 )]
 pub async fn subscribe(form: web::Form<FormData>, db_pool: web::Data<PgPool>) -> HttpResponse {
     tracing::info!("Saving new subscriber details in the database");
