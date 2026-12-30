@@ -19,7 +19,7 @@ config = "0.15.27"
 uuid = { version = "1.30.0", features = ["v4"] }
 chrono = "0.4.46"
 env_logger = "0.11.13"
-log = "0.4.35"
+tracing = "0.1.45"
 
 [dependencies.sqlx]
 version = "0.9.1"
