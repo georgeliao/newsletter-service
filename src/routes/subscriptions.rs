@@ -29,7 +29,7 @@ pub async fn subscribe(form: web::Form<FormData>, db_pool: web::Data<PgPool>) ->
             HttpResponse::Ok().finish()
         }
         Err(e) => {
-            log::error!("Failed to execute query: {e}");
+            log::error!("Failed to execute query: {e:?}");
             HttpResponse::InternalServerError().finish()
         }
     }
