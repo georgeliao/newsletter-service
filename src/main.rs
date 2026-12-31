@@ -1,10 +1,12 @@
 use newsletter_service::configuration::get_configuration;
+use newsletter_service::telemetry::init_tracing;
 use sqlx::PgPool;
 use std::net::TcpListener;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
-    tracing_subscriber::fmt::init();
+    init_tracing();
+
     let configuration = get_configuration().expect("Failed to read configuration.");
     let db_pool = PgPool::connect(&configuration.database.connection_string())
         .await
