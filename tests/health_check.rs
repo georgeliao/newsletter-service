@@ -1,4 +1,5 @@
 use actix_web::dev::ServerHandle;
+use newsletter_service::telemetry::init_tracing;
 use sqlx::PgPool;
 use std::net::TcpListener;
 
@@ -15,6 +16,8 @@ impl TestApp {
 }
 
 async fn spawn_app(db_pool: PgPool) -> TestApp {
+    init_tracing();
+
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     let port = listener.local_addr().unwrap().port();
     let server = newsletter_service::startup::run(listener, db_pool.clone())
