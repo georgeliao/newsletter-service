@@ -13,7 +13,10 @@ async fn main() -> std::io::Result<()> {
         .await
         .expect("Failed to connect to PostgreSQL.");
 
-    let address = format!("127.0.0.1:{}", configuration.application_port);
+    let address = format!(
+        "{}:{}",
+        configuration.application_host, configuration.application_port
+    );
     let listener = TcpListener::bind(address)?;
     newsletter_service::startup::run(listener, db_pool)?.await
 }

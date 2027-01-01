@@ -2,8 +2,9 @@ use secrecy::{ExposeSecret, SecretString};
 
 #[derive(serde::Deserialize)]
 pub struct Settings {
-    pub database: DatabaseSettings,
+    pub application_host: String,
     pub application_port: u16,
+    pub database: DatabaseSettings,
 }
 
 #[derive(serde::Deserialize, Debug)]
