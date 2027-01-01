@@ -16,8 +16,13 @@ pub struct DatabaseSettings {
 }
 
 pub fn get_configuration() -> Result<Settings, config::ConfigError> {
+    let environment = std::env::var("APP_ENVIRONMENT").unwrap_or("local".to_string());
+
     config::Config::builder()
-        .add_source(config::File::with_name("configuration"))
+        .add_source(config::File::with_name("configuration/base"))
+        .add_source(config::File::with_name(&format!(
+            "configuration/{environment}"
+        )))
         .build()?
         .try_deserialize()
 }

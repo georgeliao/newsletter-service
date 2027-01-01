@@ -16,6 +16,8 @@ WORKDIR /app
 
 COPY --from=builder /app/target/release/newsletter-service /app/newsletter-service
 
-COPY --from=builder /app/configuration.yaml /app/configuration.yaml
+COPY --from=builder /app/configuration /app/configuration
+
+ENV APP_ENVIRONMENT=docker
 
 ENTRYPOINT ["./newsletter-service"]
